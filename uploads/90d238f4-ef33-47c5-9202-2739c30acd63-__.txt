@@ -1,0 +1,7 @@
+hachimi 解压密码
+
+您好，我叫程超，做前端开发 5 年左右。主要技术栈是 Vue、React、TypeScript、Uniapp，也比较熟悉 Vite、Node.js 和前端工程化相关的东西。
+我之前做过智慧教育、政务调度、音视频处理、小程序和数据大屏这类项目，很多项目都是从 0 到 1 参与或者独立负责的。平时除了业务开发，我也比较关注项目质量和开发效率，比如做过公共组件封装、脚手架、BFF 接口聚合、CI/CD 自动部署，也做过一些性能优化，像虚拟列表、懒加载、Web Worker 这些都有实际落地经验
+
+
+BottomSheet, Dialog, Menu, Popover, Select, Toast
