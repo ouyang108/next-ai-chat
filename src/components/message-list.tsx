@@ -1,8 +1,8 @@
 "use client";
 
 import { ThreadPrimitive, useAuiState } from "@assistant-ui/react";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo, useState } from "react";
+import { Virtuoso } from "react-virtuoso";
 import { useShallow } from "zustand/shallow";
 import { ChatMessage } from "@/components/chat-message";
 
@@ -21,62 +21,37 @@ const EmptyState = () => (
 );
 
 export const MessageList = () => {
-  const scrollParentRef = useRef<HTMLDivElement | null>(null);
+  const [scrollParent, setScrollParent] = useState<HTMLDivElement | null>(null);
   // useAuiState 从 assistant-ui thread 状态里取消息 id，列表虚拟化只关心 id 数组变化。
-  const messageIds = useAuiState(
-    useShallow((state) => state.thread.messages.map((message) => message.id)),
-  );
+  const messages = useAuiState(useShallow((state) => state.thread.messages));
   const messageComponents = useMemo(() => ({ Message: ChatMessage }), []);
-
-  const virtualizer = useVirtualizer({
-    count: messageIds.length,
-    getScrollElement: () => scrollParentRef.current,
-    getItemKey: (index) => messageIds[index] ?? index,
-    estimateSize: () => 132,
-    overscan: 8,
-  });
-
-  useEffect(() => {
-    if (messageIds.length === 0) return;
-
-    requestAnimationFrame(() => {
-      virtualizer.scrollToIndex(messageIds.length - 1, {
-        align: "end",
-        behavior: "auto",
-      });
-    });
-  }, [messageIds.length, virtualizer]);
 
   return (
     // ThreadPrimitive.Viewport 注册聊天滚动区域，ScrollToBottom 和底部 footer 会依赖这个 viewport。
     <ThreadPrimitive.Viewport
       className="flex min-h-0 flex-1 flex-col overflow-y-auto"
-      ref={scrollParentRef}
+      ref={setScrollParent}
     >
       <EmptyState />
       <div className="mx-auto w-full max-w-3xl px-4 py-6">
-        <div
-          className="relative w-full"
-          style={{ height: `${virtualizer.getTotalSize()}px` }}
-        >
-          {virtualizer.getVirtualItems().map((virtualItem) => (
-            <div
-              className="absolute left-0 top-0 w-full pb-5"
-              data-index={virtualItem.index}
-              key={virtualItem.key}
-              ref={virtualizer.measureElement}
-              style={{
-                transform: `translateY(${virtualItem.start}px)`,
-              }}
-            >
-              {/* MessageByIndex 按 index 读取 assistant-ui 当前消息，并给 ChatMessage 提供 message 上下文。 */}
+        <Virtuoso
+          className="w-full"
+          data={messages}
+          customScrollParent={scrollParent ?? undefined}
+          computeItemKey={(_, message) => message.id}
+          followOutput="auto"
+          startReached={() => {
+            // 这里先留给历史消息分页；接入后在这里拉取更老的消息并 prepend。
+          }}
+          itemContent={(index) => (
+            <div className="min-h-px pb-5">
               <ThreadPrimitive.MessageByIndex
                 components={messageComponents}
-                index={virtualItem.index}
+                index={index}
               />
             </div>
-          ))}
-        </div>
+          )}
+        />
       </div>
     </ThreadPrimitive.Viewport>
   );

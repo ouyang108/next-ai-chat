@@ -25,6 +25,27 @@ const metadata = {
   custom: {},
 };
 
+const createMockMessages = (): ThreadMessage[] =>
+  Array.from({ length: 48 }, (_, index) => {
+    const isUser = index % 2 === 0;
+    const turn = index + 1;
+    const text =
+      turn % 3 === 0
+        ? `第 ${turn} 条测试消息。\n\n这是一段更长的内容，用来制造不同高度的消息气泡，方便测试虚拟列表在快速滚动时的表现。`
+        : `第 ${turn} 条测试消息。`;
+
+    return {
+      id: `mock-${turn}`,
+      role: isUser ? "user" : "assistant",
+      createdAt: new Date(Date.now() - (48 - turn) * 60_000),
+      content: [{ type: "text", text }],
+      metadata,
+      ...(isUser
+        ? { attachments: [] }
+        : { status: { type: "complete", reason: "stop" as const } }),
+    } as ThreadMessage;
+  });
+
 // 发给 /api/chat 的附件结构，只携带文件引用，不携带原始文件内容或 base64。
 type ChatAttachment = {
   name?: string;
@@ -160,7 +181,9 @@ const toChatContext = (messages: ThreadMessage[], userMessage: ThreadUserMessage
 export function CustomChatRuntimeProvider({
   children,
 }: CustomChatRuntimeProviderProps) {
-  const [messages, setMessages] = useState<ThreadMessage[]>([]);
+  const [messages, setMessages] = useState<ThreadMessage[]>(() =>
+    createMockMessages(),
+  );
   const [isRunning, setIsRunning] = useState(false);
 
   const onNew = useCallback(
