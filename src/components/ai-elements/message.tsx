@@ -165,13 +165,38 @@ const AudioResponse = ({
   );
 };
 
+type ProductCardProps = HTMLAttributes<HTMLDivElement> & {
+  title?: string;
+  price?: string;
+  url?: string;
+};
+
+const ProductCard = ({ title, price, url, ...props }: ProductCardProps) => {
+  return (
+    <div
+      className="my-3 w-full max-w-sm rounded-md border bg-muted p-3"
+      {...props}
+    >
+      <div className="font-medium">{title}</div>
+      <div className="text-sm text-muted-foreground">¥{price}</div>
+      {url ? (
+        <a className="mt-2 inline-flex text-sm underline" target="_blank" href={url}>
+          查看
+        </a>
+      ) : null}
+    </div>
+  );
+};
+
 const markdownComponents = {
   a: AudioResponse,
+  "product-card": ProductCard,
 };
 
 export const MessageResponse = memo(
   ({ className, ...props }: MessageResponseProps) => (
     <Streamdown
+      allowedTags={{ "product-card": ["title", "price", "url"] }}
       className={cn(
         "size-full leading-7",
         "[&>*:first-child]:mt-0 [&>*:last-child]:mb-0",

@@ -39,6 +39,10 @@ async function* getResponseAudioUrl() {
 
   yield audioUrl;
 }
+
+const responseProductCard =
+  '<product-card title="MacBook Pro" price="12999" url="https://example.com" />';
+
 export async function POST(request: Request) {
   if (!process.env.DEEPSEEK_API_KEY) {
     return new Response("请先配置 DEEPSEEK_API_KEY。", { status: 500 });
@@ -72,7 +76,7 @@ export async function POST(request: Request) {
         : [{ role: "user" as const, content: userText ?? "" }]),
     ],
     stream: true,
-  } as any);
+  });
 
   const encoder = new TextEncoder();
   const readable = new ReadableStream<Uint8Array>({
@@ -104,6 +108,8 @@ export async function POST(request: Request) {
         if (hasAudioUrl) {
           controller.enqueue(encoder.encode(")"));
         }
+
+        controller.enqueue(encoder.encode(`\n\n${responseProductCard}`));
       } catch (error) {
         const text =
           error instanceof Error ? error.message : "DeepSeek 请求失败。";
