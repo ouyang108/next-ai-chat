@@ -8,7 +8,14 @@ import {
   type ThreadUserMessage,
   useExternalStoreRuntime,
 } from "@assistant-ui/react";
-import { useCallback, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { CustomAttachmentAdapter } from "@/lib/custom-attachment-adapter";
 
 type CustomChatRuntimeProviderProps = {
@@ -25,25 +32,60 @@ const metadata = {
   custom: {},
 };
 
+const LoadOlderMessagesContext = createContext<(() => void) | null>(null);
+
+export const useLoadOlderMessages = () => {
+  const loadOlderMessages = useContext(LoadOlderMessagesContext);
+
+  if (!loadOlderMessages) {
+    throw new Error(
+      "useLoadOlderMessages must be used within CustomChatRuntimeProvider.",
+    );
+  }
+
+  return loadOlderMessages;
+};
+
+const createMockMessage = (turn: number, createdAt: Date): ThreadMessage => {
+  const isUser = turn % 2 === 0;
+  const label = turn > 0 ? `第 ${turn} 条测试消息` : `更早的测试消息 ${Math.abs(turn)}`;
+  const text =
+    turn % 3 === 0
+      ? `${label}。\n\n这是一段更长的内容，用来制造不同高度的消息气泡，方便测试虚拟列表在快速滚动时的表现。`
+      : `${label}。`;
+
+  return {
+    id: `mock-${turn}`,
+    role: isUser ? "user" : "assistant",
+    createdAt,
+    content: [{ type: "text", text }],
+    metadata,
+    ...(isUser
+      ? { attachments: [] }
+      : { status: { type: "complete", reason: "stop" as const } }),
+  } as ThreadMessage;
+};
+
 const createMockMessages = (): ThreadMessage[] =>
   Array.from({ length: 48 }, (_, index) => {
-    const isUser = index % 2 === 0;
     const turn = index + 1;
-    const text =
-      turn % 3 === 0
-        ? `第 ${turn} 条测试消息。\n\n这是一段更长的内容，用来制造不同高度的消息气泡，方便测试虚拟列表在快速滚动时的表现。`
-        : `第 ${turn} 条测试消息。`;
+    return createMockMessage(
+      turn,
+      new Date(Date.now() - (48 - turn) * 60_000),
+    );
+  });
 
-    return {
-      id: `mock-${turn}`,
-      role: isUser ? "user" : "assistant",
-      createdAt: new Date(Date.now() - (48 - turn) * 60_000),
-      content: [{ type: "text", text }],
-      metadata,
-      ...(isUser
-        ? { attachments: [] }
-        : { status: { type: "complete", reason: "stop" as const } }),
-    } as ThreadMessage;
+const createOlderMockMessages = (
+  oldestTurn: number,
+  oldestCreatedAt: Date,
+): ThreadMessage[] =>
+  Array.from({ length: 5 }, (_, index) => {
+    const turn = oldestTurn - 5 + index;
+
+    return createMockMessage(
+      turn,
+      new Date(oldestCreatedAt.getTime() - (5 - index) * 60_000),
+    );
   });
 
 // 发给 /api/chat 的附件结构，只携带文件引用，不携带原始文件内容或 base64。
@@ -185,6 +227,22 @@ export function CustomChatRuntimeProvider({
     createMockMessages(),
   );
   const [isRunning, setIsRunning] = useState(false);
+  const oldestMockTurnRef = useRef(1);
+
+  const loadOlderMessages = useCallback(() => {
+    setMessages((current) => {
+      const oldestMessage = current[0];
+      const oldestCreatedAt = oldestMessage?.createdAt ?? new Date();
+      const olderMessages = createOlderMockMessages(
+        oldestMockTurnRef.current,
+        oldestCreatedAt,
+      );
+
+      oldestMockTurnRef.current -= olderMessages.length;
+
+      return [...olderMessages, ...current];
+    });
+  }, []);
 
   const onNew = useCallback(
     async (appendMessage: AppendMessage) => {
@@ -291,8 +349,10 @@ export function CustomChatRuntimeProvider({
 
   return (
     // AssistantRuntimeProvider 把 runtime 放进 React 上下文，Thread/Composer primitives 都从这里读取状态。
-    <AssistantRuntimeProvider runtime={runtime}>
-      {children}
-    </AssistantRuntimeProvider>
+    <LoadOlderMessagesContext.Provider value={loadOlderMessages}>
+      <AssistantRuntimeProvider runtime={runtime}>
+        {children}
+      </AssistantRuntimeProvider>
+    </LoadOlderMessagesContext.Provider>
   );
 }
