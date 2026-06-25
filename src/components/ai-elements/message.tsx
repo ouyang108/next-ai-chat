@@ -113,7 +113,8 @@ const streamdownPlugins = { cjk, code, math, mermaid };
 
 const audioUrlPattern =
   /\.(aac|flac|m4a|mp3|oga|ogg|opus|wav|weba|webm)(\?.*)?$/i;
-
+const videoUrlPattern =
+  /\.(mp4|avi|mov|mkv|webm|flv|wmv|mpg|mpeg|mpe|mp2|mp1|mp0|mpg|mp2|mp3)(\?.*)?$/i;
 const getTextContent = (
   children: AnchorHTMLAttributes<HTMLAnchorElement>["children"],
 ) => {
@@ -136,22 +137,22 @@ const isAudioLink = (
   const label = getTextContent(children).trim().toLowerCase();
   return audioUrlPattern.test(href) || label === "音频" || label === "audio";
 };
+const isVideoLink = (
+  href: string | undefined,
+  children: AnchorHTMLAttributes<HTMLAnchorElement>["children"],
+) => {
+  if (!href) return false;
 
+  const label = getTextContent(children).trim().toLowerCase();
+  return videoUrlPattern.test(href) || label === "视频" || label === "video";
+};
 const AudioResponse = ({
   href,
   children,
   ...props
 }: AnchorHTMLAttributes<HTMLAnchorElement>) => {
-  if (!isAudioLink(href, children)) {
-    return (
-      <a href={href} {...props}>
-        {children}
-      </a>
-    );
-  }
-
-  return (
-    <span className="my-3 flex w-full max-w-xl items-center gap-3 rounded-md border bg-muted px-3 py-2">
+  if (isAudioLink(href, children)) {
+    return (<span className="my-3 flex w-full max-w-xl items-center gap-3 rounded-md border bg-muted px-3 py-2">
       <MusicIcon className="size-5 shrink-0 text-muted-foreground" />
       <audio
         className="h-9 min-w-0 flex-1"
@@ -162,6 +163,20 @@ const AudioResponse = ({
         <track kind="captions" />
       </audio>
     </span>
+    )
+
+  }
+  if (isVideoLink(href, children)) {
+    return (
+      <video src={href} controls></video>
+    )
+  }
+  return (
+
+    <a href={href} {...props}>
+      {children}
+    </a>
+
   );
 };
 
@@ -187,7 +202,6 @@ const ProductCard = ({ title, price, url, ...props }: ProductCardProps) => {
     </div>
   );
 };
-
 const markdownComponents = {
   a: AudioResponse,
   "product-card": ProductCard,

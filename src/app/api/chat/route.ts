@@ -40,6 +40,13 @@ async function* getResponseAudioUrl() {
   yield audioUrl;
 }
 
+async function* getResponseVideoUrl() {
+  const videoUrl = "http://localhost:3000/video.mp4";
+
+  if (!videoUrl) return;
+
+  yield videoUrl;
+}
 const responseProductCard =
   '<product-card title="MacBook Pro" price="12999" url="https://example.com" />';
 
@@ -108,7 +115,12 @@ export async function POST(request: Request) {
         if (hasAudioUrl) {
           controller.enqueue(encoder.encode(")"));
         }
-
+        // 增量追加视频链接，支持 URL 片段被流式拼到最终回复里。
+        for await (const videoUrlChunk of getResponseVideoUrl()) {
+          controller.enqueue(encoder.encode("\n\n[视频]("));
+          controller.enqueue(encoder.encode(videoUrlChunk));
+          controller.enqueue(encoder.encode(")"));
+        }
         controller.enqueue(encoder.encode(`\n\n${responseProductCard}`));
       } catch (error) {
         const text =
